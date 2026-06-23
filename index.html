@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1f2937">
+<title>ことば当て</title>
+<style>
+  :root{
+    --bg:#1f2937;
+    --bg2:#111827;
+    --panel:#273341;
+    --line:#3a4757;
+    --txt:#e5e7eb;
+    --muted:#9aa6b2;
+    --green:#3aa860;
+    --yellow:#caa23a;
+    --gray:#566173;
+    --key:#465064;
+    --keytxt:#e8edf2;
+    --accent:#5b8def;
+    --shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;width:100%;overflow:hidden;}
+  body{
+    background:linear-gradient(180deg,var(--bg),var(--bg2));
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif;
+    height:100dvh;
+    height:100vh;
+    width:100vw;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    touch-action:manipulation;
+    -webkit-user-select:none;
+    user-select:none;
+    overscroll-behavior:none;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  button{font-family:inherit;cursor:pointer;border:none;color:inherit;}
+
+  /* ---- App layout ---- */
+  #app{
+    width:100%;
+    max-width:480px;
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    position:relative;
+  }
+
+  /* ---- Header ---- */
+  header{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:8px 14px 6px;
+    border-bottom:1px solid var(--line);
+  }
+  header h1{
+    margin:0;
+    font-size:20px;
+    letter-spacing:.18em;
+    font-weight:700;
+  }
+  .hbtns{display:flex;gap:8px;}
+  .iconbtn{
+    width:38px;height:38px;border-radius:10px;
+    background:var(--panel);
+    display:flex;align-items:center;justify-content:center;
+    font-size:18px;line-height:1;
+    border:1px solid var(--line);
+    transition:transform .08s ease,background .15s ease;
+  }
+  .iconbtn:active{transform:scale(.92);}
+
+  /* ---- Board ---- */
+  #boardWrap{
+    flex:1 1 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:0;
+    padding:6px 0;
+  }
+  #board{
+    display:grid;
+    grid-template-rows:repeat(6,1fr);
+    gap:7px;
+    height:100%;
+    max-height:100%;
+    aspect-ratio:4 / 6;
+  }
+  .row{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:7px;
+  }
+  .tile{
+    position:relative;
+    display:flex;align-items:center;justify-content:center;
+    border:2px solid var(--line);
+    border-radius:8px;
+    font-size:clamp(20px,7vw,34px);
+    font-weight:700;
+    background:transparent;
+    color:var(--txt);
+    transform-style:preserve-3d;
+    transition:transform .25s ease;
+    aspect-ratio:1/1;
+  }
+  .tile.filled{
+    border-color:#69788c;
+    animation:pop .12s ease;
+  }
+  @keyframes pop{0%{transform:scale(.9);}100%{transform:scale(1);}}
+  .tile.flip{animation:flip .55s ease forwards;}
+  @keyframes flip{
+    0%{transform:rotateX(0);}
+    50%{transform:rotateX(-90deg);}
+    100%{transform:rotateX(0);}
+  }
+  .tile.green{background:var(--green);border-color:var(--green);color:#fff;}
+  .tile.yellow{background:var(--yellow);border-color:var(--yellow);color:#fff;}
+  .tile.gray{background:var(--gray);border-color:var(--gray);color:#fff;}
+  .row.shake{animation:shake .4s ease;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    20%{transform:translateX(-7px);}
+    40%{transform:translateX(7px);}
+    60%{transform:translateX(-5px);}
+    80%{transform:translateX(5px);}
+  }
+  .row.win .tile{animation:bounce .5s ease;}
+  .row.win .tile:nth-child(2){animation-delay:.08s;}
+  .row.win .tile:nth-child(3){animation-delay:.16s;}
+  .row.win .tile:nth-child(4){animation-delay:.24s;}
+  @keyframes bounce{
+    0%,100%{transform:translateY(0);}
+    40%{transform:translateY(-16px);}
+    60%{transform:translateY(-6px);}
+  }
+
+  /* ---- Toast ---- */
+  #toast{
+    position:absolute;
+    top:64px;left:50%;
+    transform:translateX(-50%);
+    background:#0b1220;
+    color:#fff;
+    padding:9px 16px;
+    border-radius:10px;
+    font-size:14px;
+    font-weight:600;
+    box-shadow:var(--shadow);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease;
+    white-space:nowrap;
+    z-index:30;
+    border:1px solid var(--line);
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* ---- Keyboard ---- */
+  #keyboard{
+    flex:0 0 auto;
+    padding:6px 5px calc(6px + env(safe-area-inset-bottom));
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+  }
+  .krow{
+    display:flex;
+    gap:4px;
+    justify-content:center;
+  }
+  .key{
+    flex:1 1 0;
+    min-width:0;
+    height:clamp(34px,6.6vh,46px);
+    border-radius:7px;
+    background:var(--key);
+    color:var(--keytxt);
+    font-size:clamp(15px,4.4vw,20px);
+    font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .06s ease, background .15s ease;
+  }
+  .key:active{transform:scale(.9);}
+  .key.wide{flex:1.5 1 0;font-size:13px;font-weight:700;}
+  .key.spacer{background:transparent;pointer-events:none;}
+  .key.fn{background:#3c4557;}
+  .key.enter{background:var(--accent);color:#fff;}
+  .key.green{background:var(--green);color:#fff;}
+  .key.yellow{background:var(--yellow);color:#fff;}
+  .key.gray{background:var(--gray);color:#cdd5df;}
+  .key:disabled{opacity:.45;}
+
+  /* ---- Overlay screens ---- */
+  .overlay{
+    position:absolute;
+    inset:0;
+    background:rgba(17,24,39,.92);
+    backdrop-filter:blur(3px);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:24px;
+    z-index:40;
+    gap:14px;
+  }
+  .overlay.hidden{display:none;}
+  .ov-emoji{font-size:54px;line-height:1;}
+  .ov-title{font-size:26px;font-weight:800;letter-spacing:.05em;margin:0;}
+  .ov-sub{font-size:15px;color:var(--muted);margin:0;max-width:300px;line-height:1.6;}
+  .ov-answer{
+    font-size:22px;font-weight:800;letter-spacing:.3em;
+    background:var(--panel);border:1px solid var(--line);
+    padding:10px 22px;border-radius:12px;
+  }
+  .stats{
+    display:flex;gap:8px;margin-top:4px;
+  }
+  .stat{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px 6px;
+    min-width:78px;
+  }
+  .stat .num{font-size:24px;font-weight:800;}
+  .stat .lbl{font-size:11px;color:var(--muted);margin-top:3px;}
+  .bigbtn{
+    margin-top:10px;
+    background:var(--accent);
+    color:#fff;
+    font-size:18px;
+    font-weight:700;
+    padding:14px 40px;
+    border-radius:14px;
+    letter-spacing:.06em;
+    box-shadow:var(--shadow);
+    transition:transform .08s ease,filter .15s ease;
+  }
+  .bigbtn:active{transform:scale(.95);filter:brightness(1.1);}
+  .ghostbtn{
+    background:transparent;
+    color:var(--muted);
+    font-size:14px;
+    text-decoration:underline;
+    padding:6px;
+  }
+  .rules{
+    text-align:left;
+    font-size:13.5px;
+    color:var(--txt);
+    line-height:1.8;
+    max-width:320px;
+  }
+  .rules .ex{display:inline-flex;gap:4px;vertical-align:middle;margin:0 2px;}
+  .rules .cell{
+    width:24px;height:24px;border-radius:5px;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:14px;font-weight:700;color:#fff;
+  }
+  .cell.g{background:var(--green);}
+  .cell.y{background:var(--yellow);}
+  .cell.x{background:var(--gray);}
+</style>
+
+<style>/* spark-ux-v1 */input:not([type=button]):not([type=submit]):not([readonly]),textarea,select{font-size:16px}html{-webkit-text-size-adjust:100%}body{overscroll-behavior:none}button{touch-action:manipulation}</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ことば当て">
+<!-- spark-pwa-v1 -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="ことば当て">
+<meta property="og:description" content="隠された4文字のことばを当てよう。色のヒントで正解に近づく単語パズル">
+<meta property="og:url" content="https://maxtakaharu34-cmd.github.io/wordle-jp">
+<meta property="og:image" content="https://maxtakaharu34-cmd.github.io/wordle-jp/icon.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ことば当て">
+<meta name="twitter:description" content="隠された4文字のことばを当てよう。色のヒントで正解に近づく単語パズル">
+<meta name="twitter:image" content="https://maxtakaharu34-cmd.github.io/wordle-jp/icon.svg">
+<!-- spark-og-v1 -->
+<style>/* spark-ux-v2 */*{-webkit-touch-callout:none}html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}input,select,textarea{-webkit-appearance:none;appearance:none}button{cursor:pointer}button:disabled{cursor:not-allowed}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid #5fc4ff;outline-offset:2px}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}</style>
+<script>/* spark-ux-v2 haptic */(function(){if(!navigator.vibrate)return;var last=0;document.addEventListener("click",function(e){var now=Date.now();if(now-last<50)return;var t=e.target&&e.target.closest&&e.target.closest("button,a[role=button],[data-haptic]");if(!t||t.disabled)return;last=now;try{navigator.vibrate(8)}catch(_){}},{passive:true});})();</script>
+<style>/* spark-ux-v3 */#sx-loading{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:11000;display:none;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}#sx-loading.show{display:flex}#sx-loading .sp{width:50px;height:50px;border:5px solid rgba(255,255,255,.2);border-top-color:#5fc4ff;border-radius:50%;animation:sx-spin .8s linear infinite}@keyframes sx-spin{to{transform:rotate(360deg)}}.sx-toast{position:fixed;bottom:80px;left:50%;transform:translate(-50%,30px);background:#222;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:11500;opacity:0;transition:opacity .3s,transform .3s;max-width:90%;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:system-ui,-apple-system,sans-serif;pointer-events:none}.sx-toast.show{opacity:1;transform:translate(-50%,0)}.sx-toast-success{background:#10b981}.sx-toast-error{background:#ef4444}.sx-toast-warn{background:#f59e0b}.sx-pwa-banner{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(20,20,30,.95);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;z-index:9998;max-width:92%;width:340px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:13px;font-family:system-ui,-apple-system,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:sx-pwa-in .35s ease-out}@keyframes sx-pwa-in{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translateX(-50%)}}.sx-pwa-banner .ico{font-size:22px;flex-shrink:0}.sx-pwa-banner .body{flex:1;line-height:1.3;min-width:0}.sx-pwa-banner .body b{display:block;font-size:12px;font-weight:700;margin-bottom:1px}.sx-pwa-banner .body span{font-size:10px;opacity:.7;display:block}.sx-pwa-banner button{flex-shrink:0;background:#5fc4ff;color:#000;border:0;padding:7px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;font-family:inherit}.sx-pwa-banner button.x{background:transparent;color:#aaa;font-size:18px;padding:0;width:26px;height:26px;line-height:1}.sx-alert{padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5;border:1.5px solid;font-family:system-ui,sans-serif}.sx-alert-error{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.4);color:#fff}.sx-alert-warn{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.4);color:#fff}.sx-alert-info{background:rgba(95,196,255,.12);border-color:rgba(95,196,255,.4);color:#fff}</style>
+<script>/* spark-ux-v3 */(function(){if(window.SX)return;function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}var SX={};window.SX=SX;var lEl=null,lN=0;SX.loading=function(on){if(on){lN++;if(!lEl){lEl=el("div");lEl.id="sx-loading";lEl.appendChild(el("div","sp"));document.body.appendChild(lEl)}lEl.classList.add("show")}else{lN=Math.max(0,lN-1);if(lN===0&&lEl)lEl.classList.remove("show")}};SX.toast=function(msg,opts){opts=opts||{};var t=el("div","sx-toast sx-toast-"+(opts.type||"info"),msg);document.body.appendChild(t);requestAnimationFrame(function(){t.classList.add("show")});setTimeout(function(){t.classList.remove("show");setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t)},300)},opts.duration||2200)};SX.success=function(m){SX.toast(m,{type:"success"})};SX.error=function(m,o){SX.toast(m,Object.assign({type:"error",duration:3500},o||{}))};SX.warn=function(m){SX.toast(m,{type:"warn"})};SX.alert=function(msg,kind){var d=el("div","sx-alert sx-alert-"+(kind||"info"),msg);return d};function pwa(){try{if(matchMedia("(display-mode: standalone)").matches)return;if(navigator.standalone)return;var key="sx-pwa-dismissed";var d=0;try{d=parseInt(localStorage.getItem(key)||"0",10)}catch(_){}if(Date.now()-d<7*86400000)return;var deferred=null,banner=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;show("android")});var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);if(isIOS&&!navigator.standalone){setTimeout(function(){show("ios")},6000)}function show(platform){if(banner)return;banner=el("div","sx-pwa-banner");banner.appendChild(el("div","ico","📱"));var b=el("div","body");b.appendChild(el("b","",platform==="ios"?"ホームに追加で再アクセス簡単！":"アプリとしてインストールできます"));b.appendChild(el("span","",platform==="ios"?"共有 → ホーム画面に追加":"タップでインストール"));banner.appendChild(b);var add=el("button","","追加");add.addEventListener("click",function(){if(deferred){deferred.prompt();deferred.userChoice.finally(function(){dismiss()})}else{SX.toast(platform==="ios"?"共有 → 「ホーム画面に追加」":"対応ブラウザでお試しを",{duration:4000});dismiss()}});var x=el("button","x","✕");x.addEventListener("click",dismiss);banner.appendChild(add);banner.appendChild(x);document.body.appendChild(banner);}function dismiss(){if(banner&&banner.parentNode)banner.parentNode.removeChild(banner);banner=null;try{localStorage.setItem(key,String(Date.now()))}catch(_){}}}catch(_){}}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",pwa);else pwa();})();</script>
+<script>/* spark-track-v1 */(function(){if(window.SX_TRACKED)return;window.SX_TRACKED=true;var SU="https://qheeiwmzkhovlfdruomk.supabase.co",SK="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoZWVpd216a2hvdmxmZHJ1b21rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2NzkyMTEsImV4cCI6MjA5MjI1NTIxMX0.eVKps24w6oydFOIQINhcuAXWlp29fXqylWOX8MxMRe0";var slug="wordle-jp";var sid="";try{sid=sessionStorage.getItem("sx_sid");if(!sid){sid=Math.random().toString(36).slice(2,10);sessionStorage.setItem("sx_sid",sid)}}catch(_){sid=Math.random().toString(36).slice(2,10)}var utm="";try{var p=new URLSearchParams(location.search);utm=p.get("utm_source")||p.get("ref")||""}catch(_){}var body={app_slug:slug,ref:(document.referrer||"").slice(0,200)||null,utm:utm.slice(0,50)||null,ua_mobile:/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),session_id:sid};try{fetch(SU+"/rest/v1/pageviews",{method:"POST",headers:{"apikey":SK,"Authorization":"Bearer "+SK,"Content-Type":"application/json","Prefer":"return=minimal"},body:JSON.stringify(body),keepalive:true}).catch(function(){})}catch(_){}})();</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>ことば当て</h1>
+    <div class="hbtns">
+      <button class="iconbtn" id="helpBtn" aria-label="あそびかた">？</button>
+      <button class="iconbtn" id="muteBtn" aria-label="サウンド">🔊</button>
+    </div>
+  </header>
+
+  <div id="boardWrap">
+    <div id="board"></div>
+  </div>
+
+  <div id="keyboard"></div>
+
+  <div id="toast"></div>
+
+  <!-- Start overlay -->
+  <div class="overlay" id="startOv">
+    <div class="ov-emoji">🟩🟨</div>
+    <h2 class="ov-title">ことば当て</h2>
+    <p class="ov-sub">ひらがな4文字のことばを<br>6回いないに当てよう。</p>
+    <div class="rules">
+      <div><span class="ex"><span class="cell g">さ</span></span> 文字も場所も正解</div>
+      <div><span class="ex"><span class="cell y">く</span></span> 文字はあるが場所ちがい</div>
+      <div><span class="ex"><span class="cell x">ら</span></span> ふくまれない</div>
+    </div>
+    <div class="stats" id="startStats"></div>
+    <button class="bigbtn" id="startBtn">はじめる</button>
+  </div>
+
+  <!-- End overlay -->
+  <div class="overlay hidden" id="endOv">
+    <div class="ov-emoji" id="endEmoji">🎉</div>
+    <h2 class="ov-title" id="endTitle">せいかい！</h2>
+    <p class="ov-sub" id="endSub"></p>
+    <div class="ov-answer" id="endAnswer"></div>
+    <div class="stats" id="endStats"></div>
+    <button class="bigbtn" id="againBtn">もう一度</button>
+  </div>
+
+  <!-- Help overlay -->
+  <div class="overlay hidden" id="helpOv">
+    <h2 class="ov-title">あそびかた</h2>
+    <div class="rules">
+      <p style="margin:0 0 6px;">ひらがな4文字のことばを当てるゲームです。</p>
+      <div><span class="ex"><span class="cell g">さ</span></span> 緑：文字も場所も合っている</div>
+      <div><span class="ex"><span class="cell y">く</span></span> 黄：その文字はあるが場所ちがい</div>
+      <div><span class="ex"><span class="cell x">ら</span></span> 灰：その文字は使われていない</div>
+      <p style="margin:8px 0 0;">下のキーボードで入力し、<br>「けってい」で判定します。<br>濁点・小文字も使えます。</p>
+    </div>
+    <button class="bigbtn" id="helpClose">とじる</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     単語リスト（実在する4モーラのひらがな語・60語以上）
+     すべて「ひらがな4文字」の自然な日本語のみ
+     ========================================================= */
+  var WORDLIST = [
+    "ともだち","がっこう","えんぴつ","くだもの","たいよう","あおぞら","にじいろ",
+    "はなびら","こもれび","なつまつ","あきかぜ","はるかぜ","やまみち","みずたま",
+    "みそしる","からあげ","やきそば","てんぷら","おにぎり","たまねぎ","にんじん",
+    "だいこん","ごぼうや","れんこん","きゅうり","とうふや","なっとう","たまごや",
+    "どうぶつ","らいおん","ぞうさん","きんぎょ","ぺんぎん","しまうま","にわとり",
+    "こうもり","あさがお","たんぽぽ","ひまわり","あじさい","こすもす","つばめや",
+    "ひこうき","しんかん","せんすい","ろけっと","じてんし","つうがく",
+    "とうきょ","おおさか","ほっかい","おきなわ","ふじさん","びわこべ",
+    "あさひや","ひるやす","ばんごう","おべんと",
+    "せんたく","れいぞう","そうじき","てれびや","けしごむ","ものさし","つくえや",
+    "こくばん","おんがく","たいいく","さんすう","こくごか","りかしつ","えいごか",
+    "うんどう","えんそく","たいかい","くりすま","おまつり","ゆうやけ",
+    "よあけや","しんりん","かみなり","ゆきだる","こおりや","つららや","きたかぜ",
+    "さくらこ","うめぼし","もみじば","くろまめ","きいろい","みどりや","あかいろ"
+  ];
+
+  /* 全要素を「ひらがな4文字」だけに正規化（重複除去） */
+  var hira = /^[ぁ-ん]{4}$/;
+  var CLEAN = [];
+  var seen = {};
+  for (var i=0;i<WORDLIST.length;i++){
+    var w = WORDLIST[i];
+    if (hira.test(w) && !seen[w]){ seen[w]=1; CLEAN.push(w); }
+  }
+
+  var DICTIONARY = CLEAN;       // 許容入力辞書（出題語と同じ集合）
+  var ANSWER_POOL = CLEAN;      // 出題プール
+
+  /* =========================================================
+     キーボード配列（ひらがな）
+     ========================================================= */
+  var KB = [
+    ["あ","い","う","え","お"],
+    ["か","き","く","け","こ"],
+    ["さ","し","す","せ","そ"],
+    ["た","ち","つ","て","と"],
+    ["な","に","ぬ","ね","の"],
+    ["は","ひ","ふ","へ","ほ"],
+    ["ま","み","む","め","も"],
+    ["や","ゆ","よ","わ","を"],
+    ["ら","り","る","れ","ろ"],
+    ["ん","、","゛","゜","小"]
+  ];
+
+  /* 濁点・半濁点・小文字変換テーブル */
+  var DAKU = {
+    "か":"が","き":"ぎ","く":"ぐ","け":"げ","こ":"ご",
+    "さ":"ざ","し":"じ","す":"ず","せ":"ぜ","そ":"ぞ",
+    "た":"だ","ち":"ぢ","つ":"づ","て":"で","と":"ど",
+    "は":"ば","ひ":"び","ふ":"ぶ","へ":"べ","ほ":"ぼ",
+    "う":"ゔ"
+  };
+  var HANDAKU = {"は":"ぱ","ひ":"ぴ","ふ":"ぷ","へ":"ぺ","ほ":"ぽ"};
+  var SMALL = {
+    "あ":"ぁ","い":"ぃ","う":"ぅ","え":"ぇ","お":"ぉ",
+    "や":"ゃ","ゆ":"ゅ","よ":"ょ","つ":"っ","わ":"ゎ"
+  };
+  /* 逆変換（連続押下のトグル用） */
+  var DAKU_REV={}, HANDAKU_REV={}, SMALL_REV={};
+  for (var k in DAKU){ DAKU_REV[DAKU[k]]=k; }
+  for (var k2 in HANDAKU){ HANDAKU_REV[HANDAKU[k2]]=k2; }
+  for (var k3 in SMALL){ SMALL_REV[SMALL[k3]]=k3; }
+
+  /* =========================================================
+     状態
+     ========================================================= */
+  var ROWS=6, COLS=4;
+  var answer="";
+  var curRow=0, curCol=0;
+  var grid=[];          // grid[r][c] = char
+  var rowEls=[], tileEls=[];
+  var keyState={};      // char -> best state
+  var keyEls={};        // char -> element (only for character keys)
+  var locked=true;      // input locked (overlay shown / animating)
+  var muted=false;
+  var audioCtx=null;
+
+  var LS="wordle-jp";
+
+  /* =========================================================
+     localStorage 統計
+     ========================================================= */
+  function loadStats(){
+    var s={plays:0,wins:0,streak:0,best:0};
+    try{
+      var raw=localStorage.getItem(LS+":stats");
+      if(raw){ var p=JSON.parse(raw); for(var key in s){ if(typeof p[key]==="number") s[key]=p[key]; } }
+    }catch(e){}
+    return s;
+  }
+  function saveStats(s){
+    try{ localStorage.setItem(LS+":stats",JSON.stringify(s)); }catch(e){}
+  }
+  function loadMute(){
+    try{ return localStorage.getItem(LS+":mute")==="1"; }catch(e){ return false; }
+  }
+  function saveMute(v){
+    try{ localStorage.setItem(LS+":mute",v?"1":"0"); }catch(e){}
+  }
+
+  /* =========================================================
+     WebAudio 効果音
+     ========================================================= */
+  function ensureAudio(){
+    if(audioCtx) return;
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(AC) audioCtx=new AC();
+    }catch(e){ audioCtx=null; }
+  }
+  function beep(freq,dur,type,vol){
+    if(muted||!audioCtx) return;
+    try{
+      var t=audioCtx.currentTime;
+      var osc=audioCtx.createOscillator();
+      var g=audioCtx.createGain();
+      osc.type=type||"sine";
+      osc.frequency.setValueAtTime(freq,t);
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(vol||0.18,t+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t+dur+0.02);
+    }catch(e){}
+  }
+  function sndTap(){ beep(330,0.06,"triangle",0.12); }
+  function sndDel(){ beep(200,0.07,"sawtooth",0.1); }
+  function sndBad(){ beep(150,0.18,"square",0.12); setTimeout(function(){beep(120,0.18,"square",0.12);},90); }
+  function sndFlip(){ beep(440,0.05,"sine",0.08); }
+  function sndWin(){
+    var notes=[523,659,784,1047];
+    notes.forEach(function(n,idx){ setTimeout(function(){beep(n,0.18,"sine",0.16);},idx*120); });
+  }
+  function sndLose(){
+    [392,330,262].forEach(function(n,idx){ setTimeout(function(){beep(n,0.25,"triangle",0.14);},idx*160); });
+  }
+
+  /* =========================================================
+     DOM 構築
+     ========================================================= */
+  var board=document.getElementById("board");
+  var keyboard=document.getElementById("keyboard");
+  var toastEl=document.getElementById("toast");
+
+  function buildBoard(){
+    board.innerHTML="";
+    rowEls=[]; tileEls=[];
+    for(var r=0;r<ROWS;r++){
+      var row=document.createElement("div");
+      row.className="row";
+      var trow=[];
+      for(var c=0;c<COLS;c++){
+        var t=document.createElement("div");
+        t.className="tile";
+        row.appendChild(t);
+        trow.push(t);
+      }
+      board.appendChild(row);
+      rowEls.push(row);
+      tileEls.push(trow);
+    }
+  }
+
+  function buildKeyboard(){
+    keyboard.innerHTML="";
+    keyEls={};
+    /* 文字行（5列×10行 を 2列キーボードにすると縦長すぎるため、
+       コンパクトに：各行5キーを横並びにし、全体を縦に積む） */
+    for(var r=0;r<KB.length;r++){
+      var krow=document.createElement("div");
+      krow.className="krow";
+      for(var c=0;c<KB[r].length;c++){
+        var ch=KB[r][c];
+        var key=document.createElement("button");
+        key.className="key";
+        key.textContent=ch;
+        if(ch==="゛"||ch==="゜"||ch==="小"||ch==="、"){ key.className="key fn"; }
+        (function(character){
+          key.addEventListener("click",function(){ onKey(character); });
+        })(ch);
+        if(ch!=="゛"&&ch!=="゜"&&ch!=="小"&&ch!=="、"){ keyEls[ch]=key; }
+        krow.appendChild(key);
+      }
+      keyboard.appendChild(krow);
+    }
+    /* 機能行：削除・けってい */
+    var fnrow=document.createElement("div");
+    fnrow.className="krow";
+    var del=document.createElement("button");
+    del.className="key wide fn";
+    del.textContent="さくじょ ⌫";
+    del.addEventListener("click",function(){ onDelete(); });
+    var ent=document.createElement("button");
+    ent.className="key wide enter";
+    ent.textContent="けってい";
+    ent.addEventListener("click",function(){ onEnter(); });
+    fnrow.appendChild(del);
+    fnrow.appendChild(ent);
+    keyboard.appendChild(fnrow);
+  }
+
+  /* =========================================================
+     入力処理
+     ========================================================= */
+  function onKey(ch){
+    if(locked) return;
+    ensureAudio();
+
+    /* 機能キー：濁点 / 半濁点 / 小文字（直前の文字を変換） */
+    if(ch==="゛"||ch==="゜"||ch==="小"||ch==="、"){
+      if(ch==="、"){ return; } // 句読点は使用しない（無視）
+      applyModifier(ch);
+      return;
+    }
+
+    if(curCol>=COLS) return;
+    grid[curRow][curCol]=ch;
+    var tile=tileEls[curRow][curCol];
+    tile.textContent=ch;
+    tile.classList.add("filled");
+    curCol++;
+    sndTap();
+  }
+
+  function applyModifier(mod){
+    if(curCol<=0) return;
+    var idx=curCol-1;
+    var cur=grid[curRow][idx];
+    var next=null;
+    if(mod==="゛"){
+      if(DAKU[cur]) next=DAKU[cur];
+      else if(DAKU_REV[cur]) next=DAKU_REV[cur]; // トグルで戻す
+    } else if(mod==="゜"){
+      if(HANDAKU[cur]) next=HANDAKU[cur];
+      else if(HANDAKU_REV[cur]) next=HANDAKU_REV[cur];
+    } else if(mod==="小"){
+      if(SMALL[cur]) next=SMALL[cur];
+      else if(SMALL_REV[cur]) next=SMALL_REV[cur];
+    }
+    if(next){
+      grid[curRow][idx]=next;
+      tileEls[curRow][idx].textContent=next;
+      sndTap();
+    }else{
+      sndDel();
+    }
+  }
+
+  function onDelete(){
+    if(locked) return;
+    if(curCol<=0) return;
+    curCol--;
+    grid[curRow][curCol]="";
+    var tile=tileEls[curRow][curCol];
+    tile.textContent="";
+    tile.classList.remove("filled");
+    sndDel();
+  }
+
+  function onEnter(){
+    if(locked) return;
+    if(curCol<COLS){
+      toast("4文字いれてね");
+      shakeRow();
+      sndBad();
+      return;
+    }
+    var guess=grid[curRow].join("");
+    /* 辞書に無くても遊べるよう「軽い警告」のみ。ただし辞書外は受理して進める。
+       （仕様：含まれなければ軽く警告して再入力でもよい → ここでは警告して受理） */
+    if(DICTIONARY.indexOf(guess)===-1){
+      toast("リストにない言葉かも？");
+      /* 受理して判定へ進む（標準Wordle同様、判定は実施） */
+    }
+    submitGuess(guess);
+  }
+
+  /* =========================================================
+     判定（標準Wordleの重複文字カウント）
+     ========================================================= */
+  function evaluate(guess,ans){
+    var res=new Array(COLS);
+    var counts={};
+    var a=ans.split("");
+    var g=guess.split("");
+    for(var i=0;i<COLS;i++){ counts[a[i]]=(counts[a[i]]||0)+1; }
+    /* 1st pass: greens */
+    for(var i2=0;i2<COLS;i2++){
+      if(g[i2]===a[i2]){ res[i2]="green"; counts[g[i2]]--; }
+    }
+    /* 2nd pass: yellows / grays */
+    for(var i3=0;i3<COLS;i3++){
+      if(res[i3]) continue;
+      var c=g[i3];
+      if(counts[c]>0){ res[i3]="yellow"; counts[c]--; }
+      else { res[i3]="gray"; }
+    }
+    return res;
+  }
+
+  function submitGuess(guess){
+    locked=true;
+    var res=evaluate(guess,answer);
+    var rTiles=tileEls[curRow];
+    var won=(guess===answer);
+
+    /* フリップ演出を順番に */
+    for(var i=0;i<COLS;i++){
+      (function(idx){
+        setTimeout(function(){
+          var t=rTiles[idx];
+          t.classList.add("flip");
+          /* 色は反転の中間（90deg）で当てる */
+          setTimeout(function(){
+            t.classList.add(res[idx]);
+            sndFlip();
+            updateKey(grid[curRow][idx], res[idx]);
+          },140);
+        },idx*260);
+      })(i);
+    }
+
+    var total=COLS*260+260;
+    setTimeout(function(){
+      if(won){
+        rowEls[curRow].classList.add("win");
+        finishGame(true);
+      }else if(curRow>=ROWS-1){
+        finishGame(false);
+      }else{
+        curRow++;
+        curCol=0;
+        locked=false;
+      }
+    },total);
+  }
+
+  function updateKey(ch,state){
+    if(!keyEls[ch]) return;
+    var rank={gray:1,yellow:2,green:3};
+    var cur=keyState[ch];
+    if(!cur || rank[state]>rank[cur]){
+      keyState[ch]=state;
+      var el=keyEls[ch];
+      el.classList.remove("green","yellow","gray");
+      el.classList.add(state);
+    }
+  }
+
+  /* =========================================================
+     トースト・シェイク
+     ========================================================= */
+  var toastTimer=null;
+  function toast(msg){
+    toastEl.textContent=msg;
+    toastEl.classList.add("show");
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){ toastEl.classList.remove("show"); },1400);
+  }
+  function shakeRow(){
+    var row=rowEls[curRow];
+    row.classList.remove("shake");
+    void row.offsetWidth;
+    row.classList.add("shake");
+  }
+
+  /* =========================================================
+     ゲーム開始・終了
+     ========================================================= */
+  function newGame(){
+    answer=ANSWER_POOL[Math.floor(Math.random()*ANSWER_POOL.length)];
+    curRow=0; curCol=0;
+    grid=[];
+    keyState={};
+    for(var r=0;r<ROWS;r++){
+      var rowArr=[];
+      for(var c=0;c<COLS;c++) rowArr.push("");
+      grid.push(rowArr);
+    }
+    buildBoard();
+    /* キーボード色リセット */
+    for(var ch in keyEls){
+      keyEls[ch].classList.remove("green","yellow","gray");
+    }
+    locked=false;
+  }
+
+  function finishGame(won){
+    var s=loadStats();
+    s.plays++;
+    if(won){ s.wins++; s.streak++; if(s.streak>s.best) s.best=s.streak; }
+    else { s.streak=0; }
+    saveStats(s);
+
+    if(won){ sndWin(); } else { sndLose(); }
+
+    setTimeout(function(){ showEnd(won,s); },won?700:500);
+  }
+
+  /* =========================================================
+     オーバーレイ
+     ========================================================= */
+  var startOv=document.getElementById("startOv");
+  var endOv=document.getElementById("endOv");
+  var helpOv=document.getElementById("helpOv");
+
+  function statCards(s){
+    var rate = s.plays>0 ? Math.round((s.wins/s.plays)*100) : 0;
+    return ""+
+      '<div class="stat"><div class="num">'+s.plays+'</div><div class="lbl">プレイ</div></div>'+
+      '<div class="stat"><div class="num">'+rate+'%</div><div class="lbl">勝率</div></div>'+
+      '<div class="stat"><div class="num">'+s.streak+'</div><div class="lbl">れんしょう</div></div>'+
+      '<div class="stat"><div class="num">'+s.best+'</div><div class="lbl">さいこう</div></div>';
+  }
+
+  function showStart(){
+    document.getElementById("startStats").innerHTML=statCards(loadStats());
+    startOv.classList.remove("hidden");
+    locked=true;
+  }
+  function showEnd(won,s){
+    document.getElementById("endEmoji").textContent=won?"🎉":"😢";
+    document.getElementById("endTitle").textContent=won?"せいかい！":"ざんねん…";
+    var subs=["みごと！","さすが！","すばらしい！","おみごと！"];
+    if(won){
+      document.getElementById("endSub").textContent=subs[Math.floor(Math.random()*subs.length)]+" "+(curRow+1)+"回で当てたよ。";
+    }else{
+      document.getElementById("endSub").textContent="こたえはこちら。つぎはがんばろう！";
+    }
+    document.getElementById("endAnswer").textContent=answer;
+    document.getElementById("endStats").innerHTML=statCards(s);
+    endOv.classList.remove("hidden");
+    locked=true;
+  }
+
+  /* =========================================================
+     ボタン・物理キーボード
+     ========================================================= */
+  document.getElementById("startBtn").addEventListener("click",function(){
+    ensureAudio();
+    if(audioCtx && audioCtx.state==="suspended"){ audioCtx.resume(); }
+    startOv.classList.add("hidden");
+    newGame();
+    beep(523,0.1,"sine",0.14);
+  });
+  document.getElementById("againBtn").addEventListener("click",function(){
+    ensureAudio();
+    endOv.classList.add("hidden");
+    newGame();
+    beep(523,0.1,"sine",0.14);
+  });
+  document.getElementById("helpBtn").addEventListener("click",function(){
+    helpOv.classList.remove("hidden");
+  });
+  document.getElementById("helpClose").addEventListener("click",function(){
+    helpOv.classList.add("hidden");
+  });
+  var muteBtn=document.getElementById("muteBtn");
+  function refreshMute(){ muteBtn.textContent=muted?"🔇":"🔊"; }
+  muteBtn.addEventListener("click",function(){
+    muted=!muted;
+    saveMute(muted);
+    refreshMute();
+    if(!muted){ ensureAudio(); beep(440,0.08,"sine",0.12); }
+  });
+
+  /* 物理キーボード（任意）：ローマ字ではなく、ひらがな直接入力＋制御キーのみ対応 */
+  window.addEventListener("keydown",function(ev){
+    if(locked) return;
+    if(ev.key==="Enter"){ onEnter(); ev.preventDefault(); return; }
+    if(ev.key==="Backspace"){ onDelete(); ev.preventDefault(); return; }
+    /* IME等で1文字のひらがなが来た場合のみ受理 */
+    if(ev.key && ev.key.length===1 && /[ぁ-ん]/.test(ev.key)){
+      onKey(ev.key);
+    }
+  });
+
+  /* ダブルタップズーム抑止（iOS） */
+  var lastTouch=0;
+  document.addEventListener("touchend",function(e){
+    var now=Date.now();
+    if(now-lastTouch<=300){ e.preventDefault(); }
+    lastTouch=now;
+  },{passive:false});
+  /* ジェスチャズーム抑止 */
+  document.addEventListener("gesturestart",function(e){ e.preventDefault(); });
+
+  /* =========================================================
+     初期化
+     ========================================================= */
+  function init(){
+    muted=loadMute();
+    refreshMute();
+    buildKeyboard();
+    buildBoard();
+    showStart();
+  }
+  init();
+
+})();
+</script>
+
+<style>/* spark-cross-v3 */#sx-apps{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:9999;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;border:2px solid rgba(255,255,255,.4);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.4)}#sx-apps:active{transform:scale(.92)}#sx-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif}#sx-modal.open{display:flex}#sx-modal-inner{background:#1a1a2e;border:2px solid rgba(255,255,255,.2);border-radius:14px;max-width:420px;width:100%;max-height:80vh;overflow:hidden;display:flex;flex-direction:column;color:#fff}#sx-modal-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;align-items:center}#sx-modal-head .ttl{font-size:14px;font-weight:bold}#sx-modal-close{background:transparent;border:0;color:#fff;font-size:22px;cursor:pointer;padding:0;line-height:1;width:32px;height:32px}#sx-list-host{flex:1;overflow-y:auto}#sx-modal-list{padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}#sx-modal-list a{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px;color:#fff;text-decoration:none;border-radius:10px;background:rgba(255,255,255,.05);font-size:11px;text-align:center;line-height:1.3}#sx-modal-list a:active{background:rgba(255,255,255,.15);transform:scale(.97)}#sx-modal-list .e{font-size:28px;line-height:1}.sx-skel{padding:32px 16px;text-align:center;opacity:.6;font-size:12px}</style>
+<button id="sx-apps" aria-label="other apps">&#127918;</button>
+<script>(function(){var SU="https://qheeiwmzkhovlfdruomk.supabase.co",SK="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoZWVpd216a2hvdmxmZHJ1b21rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2NzkyMTEsImV4cCI6MjA5MjI1NTIxMX0.eVKps24w6oydFOIQINhcuAXWlp29fXqylWOX8MxMRe0";var CK="sx_apps_cache_v1",TTL=5*60*1000;var b=document.getElementById("sx-apps");if(!b)return;var m=null,host=null,titleEl=null;function lc(){try{var c=JSON.parse(localStorage.getItem(CK)||"null");if(c&&Date.now()-c.t<TTL)return c.apps}catch(_){}return null}function sc(a){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),apps:a}))}catch(_){}}function fetchApps(){return fetch(SU+"/rest/v1/apps?select=slug,title,url,emoji&is_public=eq.true&order=created_at",{headers:{"apikey":SK,"Authorization":"Bearer "+SK}}).then(function(r){return r.json()}).then(function(a){if(Array.isArray(a))sc(a);return a})}function render(apps){if(!host)return;while(host.firstChild)host.removeChild(host.firstChild);var list=document.createElement("div");list.id="sx-modal-list";var here="wordle-jp";apps.filter(function(a){return a.slug!==here}).forEach(function(a){var lnk=document.createElement("a");lnk.href=a.url;lnk.target="_blank";lnk.rel="noopener noreferrer";var e=document.createElement("span");e.className="e";e.textContent=a.emoji||"🎮";var n=document.createElement("span");n.textContent=a.title;lnk.appendChild(e);lnk.appendChild(n);list.appendChild(lnk)});host.appendChild(list);if(titleEl)titleEl.textContent="もっと遊ぶ ✨ ("+apps.length+"本)"}function open(){if(!m){m=document.createElement("div");m.id="sx-modal";var inner=document.createElement("div");inner.id="sx-modal-inner";var head=document.createElement("div");head.id="sx-modal-head";titleEl=document.createElement("div");titleEl.className="ttl";titleEl.textContent="もっと遊ぶ ✨";var c=document.createElement("button");c.id="sx-modal-close";c.textContent="✕";c.setAttribute("aria-label","close");c.addEventListener("click",close);head.appendChild(titleEl);head.appendChild(c);host=document.createElement("div");host.id="sx-list-host";var sk=document.createElement("div");sk.className="sx-skel";sk.textContent="読み込み中…";host.appendChild(sk);inner.appendChild(head);inner.appendChild(host);m.appendChild(inner);m.addEventListener("click",function(e){if(e.target===m)close()});document.body.appendChild(m);var cached=lc();if(cached)render(cached);fetchApps().then(function(a){if(Array.isArray(a)&&a.length)render(a)}).catch(function(){if(!cached){while(host.firstChild)host.removeChild(host.firstChild);var er=document.createElement("div");er.className="sx-skel";er.textContent="読み込みに失敗しました";host.appendChild(er)}});}m.classList.add("open")}function close(){if(m)m.classList.remove("open")}b.addEventListener("click",open);})();</script>
+<style>/* spark-rules-v1 */#sx-help{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));z-index:9999;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;border:2px solid rgba(255,255,255,.4);font-size:18px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.4)}#sx-help:active{transform:scale(.92)}#sx-rules-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif}#sx-rules-modal.open{display:flex}#sx-rules-inner{background:#1a1a2e;border:2px solid rgba(255,255,255,.2);border-radius:14px;max-width:420px;width:100%;max-height:85vh;overflow:hidden;display:flex;flex-direction:column;color:#fff}#sx-rules-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}#sx-rules-head .ttl{font-size:14px;font-weight:bold}#sx-rules-close{background:transparent;border:0;color:#fff;font-size:22px;cursor:pointer;padding:0;line-height:1;width:32px;height:32px}#sx-rules-body{padding:18px;overflow-y:auto;flex:1;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word}.sx-rules-skel{padding:32px 16px;text-align:center;opacity:.6;font-size:12px}</style>
+<button id="sx-help" aria-label="rules">?</button>
+<script>(function(){var SU="https://qheeiwmzkhovlfdruomk.supabase.co",SK="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoZWVpd216a2hvdmxmZHJ1b21rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2NzkyMTEsImV4cCI6MjA5MjI1NTIxMX0.eVKps24w6oydFOIQINhcuAXWlp29fXqylWOX8MxMRe0";var CK="sx_rules_cache_v2",TTL=86400000;var b=document.getElementById("sx-help");if(!b)return;var m=null,body=null;function lc(s){try{var c=JSON.parse(localStorage.getItem(CK)||"{}");var e=c[s];if(e&&Date.now()-e.ts<TTL)return e.r}catch(_){}return null}function sc(s,r){try{var c=JSON.parse(localStorage.getItem(CK)||"{}");c[s]={r:r,ts:Date.now()};localStorage.setItem(CK,JSON.stringify(c))}catch(_){}}function getSlug(){return"wordle-jp"}function fetchRules(s){return fetch(SU+"/rest/v1/apps?select=rules&slug=eq."+encodeURIComponent(s),{headers:{"apikey":SK,"Authorization":"Bearer "+SK}}).then(function(r){return r.json()}).then(function(d){return d&&d[0]&&d[0].rules})}function open(){if(!m){m=document.createElement("div");m.id="sx-rules-modal";var inner=document.createElement("div");inner.id="sx-rules-inner";var head=document.createElement("div");head.id="sx-rules-head";var t=document.createElement("div");t.className="ttl";t.textContent="📖 ルール / 遊び方";var c=document.createElement("button");c.id="sx-rules-close";c.textContent="✕";c.addEventListener("click",close);head.appendChild(t);head.appendChild(c);body=document.createElement("div");body.id="sx-rules-body";var sk=document.createElement("div");sk.className="sx-rules-skel";sk.textContent="読み込み中…";body.appendChild(sk);inner.appendChild(head);inner.appendChild(body);m.appendChild(inner);m.addEventListener("click",function(e){if(e.target===m)close()});document.body.appendChild(m);var slug=getSlug();var cached=lc(slug);if(cached){body.textContent=cached}fetchRules(slug).then(function(r){if(r){sc(slug,r);body.textContent=r}else if(!cached){body.textContent="このアプリのルールはまだ用意されていません。"}}).catch(function(){if(!cached)body.textContent="読み込みに失敗しました"});}m.classList.add("open")}function close(){if(m)m.classList.remove("open")}b.addEventListener("click",open);})();</script>
+<script>/* spark-share-v1 */(function(){var SU=location.href,TT=document.title;function share(){if(navigator.share){navigator.share({title:TT,url:SU}).catch(function(){})}else{try{navigator.clipboard.writeText(SU);if(window.SX)SX.success("URLをコピーしました")}catch(_){}}}window.SX_SHARE=share;document.addEventListener("click",function(e){var t=e.target&&e.target.closest&&e.target.closest("[data-share],.sx-share,#btn-share");if(t){e.preventDefault();share()}})})();</script>
+</body>
+</html>
